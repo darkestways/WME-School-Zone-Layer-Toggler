@@ -2,7 +2,7 @@
 // @name         WME SZ Layer Toggler
 // @namespace    https://greasyfork.org/en/users/1558508-darkest-ways-waze
 // @description  Toggle the School Zone layer on/off in WME
-// @version      2026.09.04.01
+// @version      2026.12.30.01
 // @author       DarkestWays
 // @match        *://*.waze.com/*editor*
 // @exclude      *://*.waze.com/user/editor*
@@ -14,6 +14,12 @@
 /* jshint esversion: 11 */
 /* global getWmeSdk */
 /* global toastr */
+/* global trustedTypes */
+
+/*
+ * CHANGELOG:
+ * 2026.12.30.01 - Migrate to Async WME SDK.
+ */
 
 const SCRIPT_NAME = GM_info.script.name;
 const SCRIPT_VERSION = GM_info.script.version;
@@ -29,6 +35,12 @@ const DEF_NOTIF_RATE_LIMIT = 20000; // 1 notification per 20 seconds block, unle
 const logger = (message) => {
     console.log(`[${SCRIPT_SHORTNAME}]: ${message}`);
 };
+
+const TRUSTED_TYPE_POLICY = trustedTypes.createPolicy(`${SCRIPT_ID}-policy`, {
+    createHTML: (input) => input,
+    createScript: (input) => input,
+    createScriptURL: (input) => input,
+});
 
 // Adapted from WME True Segment Length script
 async function waitAndUpdate(func) {
@@ -70,7 +82,7 @@ function loadToastr() {
     document.head.appendChild(toastrCss);
 
     let toastrJs = document.createElement('script');
-    toastrJs.src = "https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js";
+    toastrJs.src = TRUSTED_TYPE_POLICY.createScriptURL("https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js");
     toastrJs.type = "text/javascript";
     toastrJs.onload = initToastr;
     document.head.appendChild(toastrJs);
@@ -106,9 +118,9 @@ function init() {
 
     loadToastr();
 
-    const wmeSdk = window.getWmeSdk({scriptId: SCRIPT_ID, scriptName: SCRIPT_NAME});
+    const wmeSdk = /** @type import('wme-sdk-typings').AsyncWmeSDK */ getWmeSdk({scriptId: SCRIPT_ID, scriptName: SCRIPT_NAME, mode: 'async'});
 
-    function setupShortcuts() {
+    async function setupShortcuts() {
         const shortcut = {
             callback: async () => {
                 logger("Shortcut activated: Toggling layer visibility");
@@ -147,13 +159,13 @@ function init() {
             shortcutId: "sz-layer-shortcut",
             shortcutKeys: "AS+l",
         };
-        wmeSdk.Shortcuts.createShortcut(shortcut);
+        await wmeSdk.Shortcuts.createShortcut(shortcut);
     }
 
     // register to events:
-    wmeSdk.Events.once({eventName: "wme-ready"}).then(() => {
+    wmeSdk.Events.once({eventName: "wme-ready"}).then(async () => {
         logger("WME is now ready");
-        setupShortcuts();
+        await setupShortcuts();
         // showNotification(`v${SCRIPT_VERSION} loaded`, {title: '', type: 'success', showNow: true});
     });
 
